@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Симуляція: Кільцева дорога</title>
+
+  <style>
+    :root{
+      --bg: #121212;
+      --panel: #1e1e1e;
+      --stage: #181818;
+      --border: #333;
+
+      --accent: #2979FF;
+      --ok: #00E676;
+
+      --text: #e0e0e0;
+      --muted: #9aa0a6;
+    }
+
+    *{ box-sizing: border-box; }
+    body{
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    h1{
+      margin: 0;
+      color: var(--accent);
+      font-size: 1.65rem;
+      font-weight: 900;
+    }
+
+    .controls{
+      width: 100%;
+      max-width: 980px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+
+      padding: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: center;
+
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+
+    .input-group{
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: center;
+    }
+    label{
+      font-size: 0.78em;
+      font-weight: 800;
+      color: #aaa;
+    }
+    input{
+      width: 90px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #2c2c2c;
+      color: white;
+      text-align: center;
+      font-size: 1.05em;
+    }
+    input:focus{ outline: none; border-color: var(--accent); }
+
+    .view-switch{
+      display: flex;
+      background: #2c2c2c;
+      border-radius: 10px;
+      padding: 4px;
+      border: 1px solid #3b3b3b;
+    }
+    .view-btn{
+      border: none;
+      background: transparent;
+      color: #aaa;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 900;
+      transition: 0.2s;
+      white-space: nowrap;
+    }
+    .view-btn.active{
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    }
+
+    .start-btn{
+      border: none;
+      cursor: pointer;
+      padding: 12px 28px;
+      border-radius: 10px;
+      font-weight: 900;
+      font-size: 1.05rem;
+      color: white;
+      background: linear-gradient(135deg, #00C853, #009624);
+      box-shadow: 0 4px 10px rgba(0, 200, 83, 0.35);
+      transition: transform 0.15s;
+    }
+    .start-btn:hover{ transform: scale(1.03); }
+
+    .vis-stage{
+      width: 100%;
+      max-width: 980px;
+      height: 430px;
+      background: var(--stage);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      position: relative;
+      overflow: hidden;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      padding: 12px;
+    }
+
+    /* ---------- Linear ---------- */
+    .linear-track{
+      width: 100%;
+      height: 160px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .zero-line{
+      position: absolute;
+      top: 10%;
+      bottom: 10%;
+      left: 50%;
+      width: 2px;
+      background: #fff;
+      z-index: 6;
+
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .zero-label{
+      margin-top: -28px;
+      background: #202020;
+      border: 1px solid #2f2f2f;
+      padding: 2px 6px;
+      border-radius: 8px;
+      font-weight: 900;
+    }
+
+    .distance-bar{
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 40px;
+      display: flex;
+      align-items: center;
+      font-weight: 900;
+      color: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      white-space: nowrap;
+      z-index: 2;
+      user-select: none;
+    }
+
+    .bar-pos{ left: 50%; justify-content: flex-end; padding-right: 10px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+    .bar-move-pos{ background: var(--accent); }
+
+    .bar-waste{
+      opacity: 0.22;
+      border: 1px dashed rgba(255,255,255,0.25);
+      color: rgba(240,240,240,0.7);
+    }
+
+    .cut-marker{
+      position: absolute;
+      top: -12px;
+      bottom: -12px;
+      width: 1px;
+      background: rgba(255,255,255,0.40);
+      z-index: 1;
+    }
+
+    /* ---------- Spiral ---------- */
+    .spiral-wrapper{
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+    }
+
+    canvas{
+      display: block;
+      background: #1a1a1a;
+      border-radius: 50%;
+      border: 3px solid #333;
+    }
+
+    .spiral-stats{
+      width: 340px;
+      padding: 18px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid #333;
+      border-radius: 14px;
+    }
+
+    .stat{
+      margin-bottom: 14px;
+    }
+    .stat .label{
+      display: block;
+      font-size: 0.82em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+    }
+    .stat .value{
+      font-family: "Courier New", monospace;
+      font-weight: 900;
+      font-size: 1.55em;
+    }
+    .value.ok{ color: var(--ok); }
+    .value.accent{ color: var(--accent); }
+    .value.muted{ color: #8b8b8b; }
+    .value.neg{ color: #ff8a65; }
+
+    /* ---------- Explanation ---------- */
+    .explanation{
+      width: 100%;
+      max-width: 980px;
+      background: #263238;
+      border-left: 6px solid var(--accent);
+      border-radius: 12px;
+      padding: 18px 20px;
+      line-height: 1.55;
+      min-height: 150px;
+    }
+    .step-title{
+      display: block;
+      font-weight: 900;
+      color: var(--accent);
+      text-transform: uppercase;
+      font-size: 0.9em;
+      margin-bottom: 8px;
+    }
+    .math{
+      font-family: "Courier New", monospace;
+      background: rgba(0,0,0,0.28);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--ok);
+      font-weight: 900;
+    }
+    .note{
+      margin-top: 10px;
+      background: rgba(0,0,0,0.20);
+      border-left: 3px solid #FFB74D;
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 0.95em;
+      color: #d7d7d7;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Симуляція: Кільцева дорога</h1>
+
+  <div class="controls">
+    <div class="input-group">
+      <label>Довжина кола (L)</label>
+      <input type="number" id="roadLen" value="109" min="1"/>
+    </div>
+
+    <div class="input-group">
+      <label>Швидкість (v)</label>
+      <input type="number" id="v" value="60"/>
+    </div>
+
+    <div class="input-group">
+      <label>Час (t)</label>
+      <input type="number" id="t" value="7"/>
+    </div>
+
+    <div class="view-switch">
+      <button class="view-btn active" id="btnSpiral">🌀 Кільцева</button>
+      <button class="view-btn" id="btnLinear">📏 Лінійна (тільки +)</button>
+    </div>
+
+    <button class="start-btn" id="btnStart">▶ ПУСК</button>
+  </div>
+
+  <div class="vis-stage">
+    <!-- Linear -->
+    <div id="linearContainer" class="linear-track" style="display:none;">
+      <div class="zero-line"><span class="zero-label">0</span></div>
+    </div>
+
+    <!-- Spiral -->
+    <div id="spiralWrapper" class="spiral-wrapper">
+      <canvas id="spiralCanvas" width="440" height="440"></canvas>
+      <div id="spiralStats" class="spiral-stats">
+        <div style="color:#666; font-style:italic; text-align:center;">Готово до запуску</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="explanation" id="explanation"></div>
+
+<script>
+/* =========================================================
+   0) DOM + Global state
+   ========================================================= */
+const el = {
+  roadLen: document.getElementById('roadLen'),
+  v: document.getElementById('v'),
+  t: document.getElementById('t'),
+
+  btnLinear: document.getElementById('btnLinear'),
+  btnSpiral: document.getElementById('btnSpiral'),
+  btnStart: document.getElementById('btnStart'),
+
+  linearContainer: document.getElementById('linearContainer'),
+  spiralWrapper: document.getElementById('spiralWrapper'),
+  spiralCanvas: document.getElementById('spiralCanvas'),
+  spiralStats: document.getElementById('spiralStats'),
+
+  explanation: document.getElementById('explanation'),
+};
+
+const ctx = el.spiralCanvas.getContext('2d');
+
+let mode = 'spiral';
+let rafId = null;
+let linearTimer = null;
+
+function stopAllAnimations(){
+  if (rafId !== null){ cancelAnimationFrame(rafId); rafId = null; }
+  if (linearTimer !== null){ clearInterval(linearTimer); linearTimer = null; }
+}
+
+/* =========================================================
+   1) Python-like math
+   ========================================================= */
+function pyFloorDiv(a, b){ return Math.floor(a / b); }
+function pyMod(a, b){ return a - pyFloorDiv(a, b) * b; }
+
+/* =========================================================
+   2) Color helpers
+   ========================================================= */
+function lapColorRGBA(i, alpha){
+  const hue = (i * 137.508) % 360;
+  return `hsla(${hue}, 78%, 58%, ${alpha})`;
+}
+
+/* =========================================================
+   3) UI helpers
+   ========================================================= */
+function setMode(newMode){
+  mode = newMode;
+
+  el.btnLinear.classList.toggle('active', mode === 'linear');
+  el.btnSpiral.classList.toggle('active', mode === 'spiral');
+
+  el.linearContainer.style.display = (mode === 'linear') ? 'flex' : 'none';
+  el.spiralWrapper.style.display = (mode === 'spiral') ? 'flex' : 'none';
+
+  resetScene();
+}
+
+function resetScene(){
+  stopAllAnimations();
+
+  el.linearContainer.innerHTML = `<div class="zero-line"><span class="zero-label">0</span></div>`;
+  ctx.clearRect(0,0,el.spiralCanvas.width, el.spiralCanvas.height);
+  el.spiralStats.innerHTML = `<div style="color:#666; font-style:italic; text-align:center;">Готово до запуску</div>`;
+
+  explainTheory();
+}
+
+function readInputs(){
+  const L = parseInt(el.roadLen.value) || 109;
+  const v = parseInt(el.v.value) || 0;
+  const t = parseInt(el.t.value) || 0;
+  return { L, v, t, S: v * t };
+}
+
+function explainTheory(){
+  el.explanation.innerHTML = `
+    <span class="step-title">Теорія</span>
+    У Python оператор <code>%</code> працює разом з <code>//</code>.
+    Завжди виконується:
+    <span class="math">a = (a // b) * b + (a % b)</span>.
+    <br><br>
+    Остача <code>a % b</code> має <b>знак дільника</b> <code>b</code>.
+    У задачі про кільцеву дорогу <span class="math">L &gt; 0</span>, тому
+    <span class="math">0 ≤ S % L &lt; L</span> — це координата на колі.
+  `;
+}
+
+function explainStep(step, payload){
+  const { S, L } = payload;
+  const q = pyFloorDiv(S, L);
+  const r = pyMod(S, L);
+
+  if (step === 1){
+    el.explanation.innerHTML = `
+      <span class="step-title">Крок 1</span>
+      <b>S</b> — це пройдений шлях: <span class="math">S = v * t = ${S}</span>.
+      ${S < 0 ? 'Рухаємося <b>назад</b>.' : 'Рухаємося <b>вперед</b>.'}
+    `;
+    return;
+  }
+
+  if (step === 2){
+    el.explanation.innerHTML = `
+      <span class="step-title">Крок 2</span>
+      Розклад шляху на повні кола і залишок:
+      <br><span class="math">${S} = (${q}) * ${L} + ${r}</span>
+      <div class="note">
+        <span class="math">q = S // L</span> — скільки “цілих кіл” у формулі,
+        <span class="math">r = S % L</span> — координата на колі.
+      </div>
+    `;
+    return;
+  }
+
+  if (step === 3){
+    el.explanation.innerHTML = `
+      <span class="step-title" style="color: var(--ok)">Крок 3</span>
+      Знайдена <b>координата на колі</b> (в межах <span class="math">0..L-1</span>):
+      <br><span class="math">S % L = ${r}</span>
+      <div class="note">
+        Перевірка: <span class="math">${S} = (${q}) * ${L} + ${r}</span>
+      </div>
+    `;
+  }
+}
+
+/* =========================================================
+   4) Spiral rendering
+   ========================================================= */
+function spiralStats(payload, currentS, finished){
+  const { S, L } = payload;
+  const q = pyFloorDiv(S, L);
+  const r = pyMod(S, L);
+
+  const absCur = Math.abs(currentS);
+  const lapsDoneNow = Math.floor(absCur / L);
+
+  let html = '';
+  html += `<div class="stat"><span class="label">L — довжина кола</span><span class="value muted">${L}</span></div>`;
+  html += `<div class="stat"><span class="label">S — пройдений шлях (v*t)</span><span class="value ${S < 0 ? 'neg' : 'accent'}">${S}</span></div>`;
+  html += `<div class="stat"><span class="label">Повних кіл</span><span class="value muted">${lapsDoneNow}</span></div>`;
+
+  if (!finished){
+    html += `<div class="stat"><span class="label">Зараз проїхано</span><span class="value ${S < 0 ? 'neg' : 'accent'}">${Math.round(currentS)}</span></div>`;
+  } else {
+    html += `<div class="stat"><span class="label">Координата на колі (0..L-1)</span><span class="value ok">${r}</span></div>`;
+    html += `<div class="note" style="margin-top:12px;">
+      <span class="math">${S} = (${q}) * ${L} + ${r}</span>
+    </div>`;
+  }
+  el.spiralStats.innerHTML = html;
+}
+
+function resizeCanvasToFit(){
+  const stage = el.spiralWrapper;
+  const canvas = el.spiralCanvas;
+
+  const availH = stage.clientHeight;
+  const availW = stage.clientWidth;
+
+  const size = Math.max(260, Math.min(availH, availW) - 10);
+
+  if (canvas.width !== size || canvas.height !== size){
+    canvas.width = size;
+    canvas.height = size;
+  }
+}
+
+function drawSpiral(payload, currentS){
+  const { S, L } = payload;
+
+  resizeCanvasToFit();
+
+  const W = el.spiralCanvas.width;
+  const H = el.spiralCanvas.height;
+  const cx = W/2, cy = H/2;
+
+  ctx.clearRect(0,0,W,H);
+
+  const pad = 22;
+  const maxOuterRadius = Math.min(W, H) / 2 - pad;
+
+  const ringGap = 16;
+  const ringWidth = 12;
+
+  const baseRadius = Math.max(60, maxOuterRadius - 7 * ringGap);
+
+  const absCur = Math.abs(currentS);
+  const lapsDone = Math.floor(absCur / L);
+  const rem = absCur % L;
+
+  const maxRings = Math.max(1, Math.floor((maxOuterRadius - baseRadius) / ringGap) + 1);
+  const ringsToDraw = Math.min(lapsDone + 1, maxRings);
+
+  // background road rings
+  for (let i=0; i<ringsToDraw; i++){
+    const rr = baseRadius + i * ringGap;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rr, 0, Math.PI*2);
+    ctx.strokeStyle = '#2f2f2f';
+    ctx.lineWidth = ringWidth;
+    ctx.stroke();
+  }
+
+  // completed laps rings (semi-transparent & colored)
+  const doneRings = Math.min(lapsDone, maxRings - 1);
+  for (let i=0; i<doneRings; i++){
+    const rr = baseRadius + i * ringGap;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, rr, 0, Math.PI*2);
+    ctx.strokeStyle = lapColorRGBA(i, 0.32);
+    ctx.lineWidth = ringWidth - 2;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.font = '12px Arial';
+    ctx.fillText(`${i+1}`, cx + rr + 10, cy + 4);
+  }
+
+  // current partial arc (ONLY remainder part)
+  const ringIndex = Math.min(lapsDone, maxRings - 1);
+  const rr = baseRadius + ringIndex * ringGap;
+
+  const clockwise = (S >= 0);
+  const frac = (L === 0) ? 0 : (rem / L);
+  const angle = frac * (Math.PI * 2);
+
+  const currentColor = lapColorRGBA(lapsDone, 0.95);
+
+  if (rem > 0){
+    const endAngle = clockwise ? angle : -angle;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rr, 0, endAngle, !clockwise);
+    ctx.strokeStyle = currentColor;
+    ctx.lineWidth = ringWidth - 2;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+
+  // zero marker
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 14px Arial';
+  ctx.fillText('0', cx + baseRadius + 14, cy + 5);
+
+  // head dot
+  const dotAngle = (rem > 0) ? (clockwise ? angle : -angle) : 0;
+  const endX = cx + rr * Math.cos(dotAngle);
+  const endY = cy + rr * Math.sin(dotAngle);
+
+  ctx.beginPath();
+  ctx.arc(endX, endY, 7, 0, Math.PI*2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+
+  if (lapsDone >= maxRings){
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = 'bold 14px Arial';
+    ctx.fillText('+', cx, cy - maxOuterRadius + 10);
+  }
+}
+
+function runSpiral(payload){
+  stopAllAnimations();
+
+  const { S } = payload;
+  const absS = Math.abs(S);
+  const speed = Math.max(absS / 220, 0.55);
+
+  let currentS = 0;
+  explainStep(1, payload);
+
+  function frame(){
+    const done = Math.abs(currentS) >= absS;
+
+    if (!done){
+      currentS += (S >= 0 ? speed : -speed);
+      if (Math.abs(currentS) > absS) currentS = S;
+
+      explainStep(1, payload);
+      drawSpiral(payload, currentS);
+      spiralStats(payload, currentS, false);
+
+      rafId = requestAnimationFrame(frame);
+    } else {
+      explainStep(3, payload);
+      drawSpiral(payload, S);
+      spiralStats(payload, S, true);
+      rafId = null;
+    }
+  }
+
+  drawSpiral(payload, 0);
+  spiralStats(payload, 0, false);
+  frame();
+}
+
+/* =========================================================
+   5) Linear mode (optional) — ONLY for S >= 0
+   ========================================================= */
+function linearClear(){
+  el.linearContainer.innerHTML = `<div class="zero-line"><span class="zero-label">0</span></div>`;
+}
+
+function linearAddCutMarkers(count, L, pxPerUnit){
+  for (let i = 1; i <= count; i++){
+    const m = document.createElement('div');
+    m.className = 'cut-marker';
+    const offsetPx = i * L * pxPerUnit;
+    m.style.left = `calc(50% + ${offsetPx}px)`;
+    el.linearContainer.appendChild(m);
+  }
+}
+
+function linearAddWasteSegments(count, L, pxPerUnit){
+  for (let i = 0; i < count; i++){
+    const seg = document.createElement('div');
+    seg.className = `distance-bar bar-waste bar-pos`;
+    seg.style.background = lapColorRGBA(i, 0.30);
+    seg.style.width = `${Math.max(2, L * pxPerUnit - 2)}px`;
+
+    const offsetPx = i * L * pxPerUnit;
+    seg.style.left = `calc(50% + ${offsetPx}px)`;
+
+    seg.innerText = `Коло ${i + 1}`;
+    el.linearContainer.appendChild(seg);
+  }
+}
+
+function runLinear(payload){
+  stopAllAnimations();
+  linearClear();
+
+  const { S, L } = payload;
+
+  if (S < 0){
+    el.explanation.innerHTML = `
+      <span class="step-title">Лінійна анімація</span>
+      У лінійній анімації доступний лише рух вперед (<b>S ≥ 0</b>).
+      <div class="note">
+        Перемкніться на <b>кільцеву</b>, щоб побачити від’ємний напрям.
+      </div>
+    `;
+    return;
+  }
+
+  explainStep(1, payload);
+
+  const halfW = el.linearContainer.clientWidth / 2;
+  const absS = S;
+
+  let pxPerUnit = halfW / (L * 1.6);
+  if (absS > 0){
+    pxPerUnit = Math.min((halfW * 0.9) / absS, halfW / (L * 1.6));
+  }
+
+  const travelBar = document.createElement('div');
+  travelBar.className = `distance-bar bar-pos bar-move-pos`;
+  travelBar.style.width = '0px';
+  travelBar.innerText = `${S}`;
+  el.linearContainer.appendChild(travelBar);
+
+  let w = 0;
+  const targetW = absS * pxPerUnit;
+  const frames = 55;
+  const stepW = targetW / frames;
+
+  linearTimer = setInterval(() => {
+    w += stepW;
+    if (w >= targetW){
+      w = targetW;
+      travelBar.style.width = `${w}px`;
+
+      clearInterval(linearTimer);
+      linearTimer = null;
+
+      setTimeout(() => {
+        explainStep(2, payload);
+        const fullLaps = Math.floor(absS / L);
+        linearAddCutMarkers(fullLaps, L, pxPerUnit);
+
+        setTimeout(() => {
+          explainStep(3, payload);
+          travelBar.remove();
+
+          const fullLaps2 = Math.floor(absS / L);
+          linearAddWasteSegments(fullLaps2, L, pxPerUnit);
+
+          const r = pyMod(S, L);
+
+          const remSeg = document.createElement('div');
+          remSeg.className = `distance-bar bar-pos`;
+          remSeg.style.background = 'var(--ok)';
+          remSeg.style.color = '#000';
+
+          const offsetPx = fullLaps2 * L * pxPerUnit;
+          remSeg.style.left = `calc(50% + ${offsetPx}px)`;
+
+          if (r === 0){
+            remSeg.style.width = '6px';
+            remSeg.style.paddingRight = '0';
+            remSeg.style.justifyContent = 'center';
+            remSeg.innerText = '0';
+          } else {
+            remSeg.style.width = `${r * pxPerUnit}px`;
+            remSeg.innerText = r;
+          }
+
+          el.linearContainer.appendChild(remSeg);
+        }, 1200);
+      }, 800);
+
+    } else {
+      travelBar.style.width = `${w}px`;
+    }
+  }, 16);
+}
+
+/* =========================================================
+   6) Start / Events
+   ========================================================= */
+function run(){
+  stopAllAnimations();
+
+  const payload = readInputs();
+  const { L } = payload;
+
+  if (!(L > 0)){
+    el.explanation.innerHTML = `<span class="step-title">Помилка</span>Довжина кола <b>L</b> має бути додатною.`;
+    return;
+  }
+
+  explainTheory();
+
+  setTimeout(() => {
+    if (mode === 'spiral') runSpiral(payload);
+    else runLinear(payload);
+  }, 80);
+}
+
+el.btnLinear.addEventListener('click', () => setMode('linear'));
+el.btnSpiral.addEventListener('click', () => setMode('spiral'));
+el.btnStart.addEventListener('click', run);
+
+window.addEventListener('resize', () => {
+  if (mode === 'spiral'){
+    const payload = readInputs();
+    drawSpiral(payload, 0);
+  }
+});
+
+resetScene();
+</script>
+
+</body>
+</html>
